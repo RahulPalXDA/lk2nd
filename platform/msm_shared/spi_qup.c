@@ -46,6 +46,9 @@
 #include <platform/timer.h>
 #include <platform/interrupts.h>
 
+/* Bounded wait: a QUP with no clock must never wedge the bootloader. */
+#define QUP_FIFO_TIMEOUT 0x40000
+
 //#define DEBUGLEVEL 3
 
 static unsigned int spi_get_qup_hw_ver(struct qup_spi_dev *dev)
@@ -273,13 +276,13 @@ static void spi_qup_fifo_write(struct qup_spi_dev *dev, struct spi_transfer *xfe
 	while (dev->tx_bytes < xfer->len) {
 
 		state = readl_relaxed(dev->qup_base + QUP_OPERATIONAL);
-		if (state & QUP_OP_OUT_FIFO_FULL)
-		{
-			dprintf(SPEW, "%s: oper QUP_OP_OUT_FIFO_FULL: 0x%x"
-				"dev->tx_bytes:0x%x, xfer->len:0x%x\n",
-				__func__, state, dev->tx_bytes, xfer->len);
-			break;
-		}
+  if(state & QUP_OP_OUT_FIFO_FULL)
+  {
+    /* Upstream's per-word SPEW log saturates the 32 KiB log and makes a
+     * full frame take about 40 s on DEBUG=2 builds. The bounded timeout
+     * in _spi_qup_transfer() is the only diagnostic needed here. */
+    break;
+  }
 
 		word = 0;
 		for (idx = 0; idx < dev->bytes_per_word; idx++, dev->tx_bytes++) {
@@ -344,6 +347,7 @@ static int _spi_qup_transfer(struct qup_spi_dev *dev, struct spi_transfer *xfer)
 {
 	int ret = -EIO;
 	int retries = 0xFF;
+	unsigned int fifo_retries;
 	unsigned val;
 	unsigned int register_cnt;
 	unsigned int register_cnt_cur;
@@ -371,7 +375,13 @@ static int _spi_qup_transfer(struct qup_spi_dev *dev, struct spi_transfer *xfer)
 
 	while((readl(register_cnt) != readl(register_cnt_cur)) && retries--);
 	if (xfer->tx_buf) {
+		fifo_retries = QUP_FIFO_TIMEOUT;
 		while(readl(register_cnt_cur)) {
+			if (!--fifo_retries) {
+				dprintf(CRITICAL, "%s: QUP output FIFO timeout\n", __func__);
+				ret = -ETIMEDOUT;
+				goto exit;
+			}
 			val = readl(dev->qup_base + QUP_OPERATIONAL);
 			val &= ~QUP_OP_OUT_SERVICE_FLAG;
 			writel(val, dev->qup_base + QUP_OPERATIONAL);

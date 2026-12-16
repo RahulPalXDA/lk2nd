@@ -1,0 +1,343 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * LYF F220B (JioPhone) lk2nd device node.
+ *
+ * Shares the MSM8905 QRD SKUB board family with the CAT B35, Nokia 8110 4G,
+ * Nokia 2720 Flip, and Nokia 800 Tough. The F220B drives a 240x320 RGB565
+ * command-mode SPI panel on BLSP1 QUP5 with a 12-key matrix keypad (no
+ * GPIO volume keys).
+ *
+ * lk2nd,panel-init holds the downstream stock qcom,mdss-spi-on-command byte
+ * stream in [wait dlen payload...] format so lk2nd can initialize the panel
+ * deterministically when booted directly or chain-loaded. The panel node
+ * names match the stock F220B kernel panel nodes exactly, because aboot
+ * reports the selected panel by its downstream node name.
+ */
+
+&lk2nd {
+  lyf-f220b {
+    model = "LYF F220B";
+    compatible = "lyf,f220b";
+    lk2nd,match-panel;
+    lk2nd,dtb-files = "msm8905-lyf-f220b";
+    lk2nd,menu-key-strings = "Up and down keys", "OK or Power key";
+
+    /*
+     * 12-key GPIO matrix keypad (4x5), no GPIO volume or power keys.
+     * Rows are pulled up, columns are driven low one at a time.
+     * The stock kernel keymap (msm8905-qrd-skub.dtsi linux,keymap)
+     * places KEY_UP at row 0/col 2, KEY_DOWN at row 2/col 0 and
+     * KEY_OK at row 0/col 0. Up and down drive the lk2nd menu, the
+     * OK key acts as select; the PMIC power key also selects.
+     */
+    lk2nd,matrix-keypad {
+      compatible = "lk2nd,matrix-keypad";
+
+      row-gpios = <&tlmm 97 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,
+                  <&tlmm 96 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,
+                  <&tlmm 95 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,
+                  <&tlmm 94 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+      col-gpios = <&tlmm 52 GPIO_ACTIVE_LOW>,
+                  <&tlmm 56 GPIO_ACTIVE_LOW>,
+                  <&tlmm 7 GPIO_ACTIVE_LOW>,
+                  <&tlmm 99 GPIO_ACTIVE_LOW>,
+                  <&tlmm 6 GPIO_ACTIVE_LOW>;
+
+      /* Keymap: <(row << 24) | (col << 16) | keycode> */
+      lk2nd,keymap = <(0 << 24 | 2 << 16 | KEY_VOLUMEUP)>,
+                     <(2 << 24 | 0 << 16 | KEY_VOLUMEDOWN)>,
+                     <(0 << 24 | 0 << 16 | KEY_POWER)>;
+    };
+
+    panel {
+      compatible = "lyf,f220b-panel";
+
+      qcom,mdss_spi_QTB2D4178_qvga_cmd {
+        compatible = "lyf,f220b-qtb2d4178-panel";
+        lk2nd,panel-init = [
+          00 01 11 78 02 36 00 00
+          02 3a 05 00 05 2a 00 00
+          00 ef 00 05 2b 00 00 01
+          3f 00 06 b2 0c 0c 00 33
+          33 00 02 b7 35 00 02 bb
+          35 00 02 c0 2c 00 02 c2
+          01 00 02 c3 0b 00 02 c4
+          20 00 02 c6 0f 00 03 d0
+          a4 a1 00 0f e0 d0 00 02
+          07 0b 1a 31 54 40 29 12
+          12 12 17 00 0f e1 d0 00
+          02 07 05 25 2d 44 45 1c
+          18 16 1c 1d 00 02 35 00
+          00 03 44 00 06 00 01 29
+          00 01 2c
+        ];
+      };
+      qcom,mdss_spi_t024f754_qvga_cmd {
+        compatible = "lyf,f220b-t024f754-panel";
+        lk2nd,panel-init = [
+          00 01 11 78 02 36 00 00
+          02 3a 05 00 06 b2 0c 0c
+          00 33 33 00 02 35 00 00
+          03 44 00 10 00 02 b7 35
+          00 02 bb 36 00 02 c0 2c
+          00 02 c2 01 00 02 c3 0d
+          00 02 c4 20 00 02 c6 14
+          00 03 d0 a4 a1 00 0f e0
+          d0 00 05 0e 15 0d 37 43
+          47 09 15 12 16 19 00 0f
+          e1 d0 00 05 0d 0c 06 2d
+          44 40 0e 1c 18 16 19 00
+          02 e7 10 00 01 29 00 01
+          2c
+        ];
+      };
+      qcom,mdss_spi_gc9306_qvga_cmd {
+        compatible = "lyf,f220b-gc9306-panel";
+        lk2nd,panel-init = [
+          00 01 fe 00 01 ef 00 02
+          36 48 00 02 3a 05 00 02
+          35 00 00 03 44 00 0a 00
+          03 a4 44 44 00 03 a5 42
+          42 00 03 aa 88 88 00 03
+          e8 11 0b 00 03 e3 01 10
+          00 02 ff 61 00 02 ac 00
+          00 02 ad 33 00 02 ae 2b
+          00 02 af 55 00 03 a6 2a
+          2a 00 03 a7 2b 2b 00 03
+          a8 18 18 00 03 a9 2a 2a
+          00 05 2a 00 00 00 ef 00
+          05 2b 00 00 01 3f 00 01
+          2c 00 07 f0 02 01 00 04
+          08 00 00 07 f1 01 02 00
+          0c 1a 17 00 07 f2 00 0a
+          35 05 04 47 00 07 f3 19
+          09 3f 04 04 4e 00 07 f4
+          0c 19 17 1c 1e 0f 00 07
+          f5 09 13 15 1c 1e 0f 78
+          01 11 14 01 29 00 01 2c
+        ];
+      };
+      qcom,mdss_spi_txd240dq_qvga_cmd {
+        compatible = "lyf,f220b-txd240dq-panel";
+        lk2nd,panel-init = [
+          00 01 11 78 02 36 00 00
+          02 3a 55 00 05 2a 00 00
+          00 ef 00 05 2b 00 00 01
+          3f 00 06 b2 0c 0c 00 33
+          33 00 02 b7 35 00 02 bb
+          1a 00 02 c0 2c 00 02 c2
+          01 00 02 c3 12 00 02 c4
+          20 00 02 c6 0f 00 03 d0
+          a4 a1 00 0f e0 d0 04 11
+          12 13 2a 3f 43 4f 19 12
+          11 20 23 00 0f e1 d0 04
+          10 11 13 2b 3f 44 4d 2d
+          18 17 20 24 00 02 ba 04
+          00 41 e2 00 00 00 00 00
+          00 00 00 00 04 08 0c 10
+          14 18 1c 20 24 28 2c 30
+          34 38 3c 40 44 48 4c 50
+          54 58 5c 60 64 68 6c 70
+          74 78 7c 80 84 88 8c 90
+          94 98 9c a0 a4 a8 ac b0
+          b4 b8 bc c0 c4 c8 cc d0
+          d4 d8 dc 00 41 e3 00 00
+          00 04 08 0c 10 14 18 1c
+          20 24 28 2c 30 34 38 3c
+          40 44 48 4c 50 54 58 5c
+          60 64 68 6c 70 74 78 7c
+          80 84 88 8c 90 94 98 9c
+          a0 a4 a8 ac b0 b4 b8 bc
+          c0 c4 c8 cc d0 d4 d8 dc
+          e0 e4 e8 ec f0 f4 00 02
+          35 00 00 03 44 00 06 00
+          04 e9 08 08 04 00 04 b8
+          25 15 20 00 04 e4 27 00
+          10 00 04 b1 4e 02 14 00
+          01 29 00 01 2c
+        ];
+      };
+      qcom,mdss_spi_cqzx24qg528_qvga_cmd {
+        compatible = "lyf,f220b-cqzx24qg528-panel";
+        lk2nd,panel-init = [
+          00 01 fe 00 01 ef 00 02
+          3a 05 00 02 36 48 00 03
+          a4 44 44 00 03 a5 42 42
+          00 03 aa 88 88 00 03 e8
+          21 0b 00 03 e3 01 18 00
+          02 ac 00 00 02 af 67 00
+          07 f0 02 02 00 08 0c 10
+          00 07 f1 01 00 00 14 1d
+          0e 00 07 f2 10 09 37 04
+          04 48 00 07 f3 10 0b 3f
+          05 05 4e 00 07 f4 0d 19
+          17 1d 1e 0f 00 07 f5 06
+          12 13 1a 1b 0f 00 02 35
+          00 00 03 44 00 14 78 01
+          11 00 01 29 00 01 2c
+        ];
+      };
+      qcom,mdss_spi_QTB2D4380_qvga_cmd {
+        compatible = "lyf,f220b-qtb2d4380-panel";
+        lk2nd,panel-init = [
+          00 01 fe 00 01 ef 00 02
+          36 48 00 02 3a 05 00 03
+          a4 44 44 00 03 a5 42 42
+          00 03 aa 88 88 00 03 e8
+          21 0b 00 03 e3 01 18 00
+          03 e1 10 0a 00 02 ac 00
+          00 03 a6 29 29 00 03 a7
+          27 27 00 03 a8 17 17 00
+          03 a9 26 26 00 02 af 67
+          00 05 2a 00 00 00 ef 00
+          05 2b 00 00 01 3f 00 07
+          f0 02 02 00 03 09 0c 00
+          07 f1 01 03 00 04 12 13
+          00 07 f2 0c 07 34 03 04
+          46 00 07 f3 14 0b 42 04
+          05 50 00 07 f4 09 13 13
+          1e 22 0f 00 07 f5 08 0e
+          0e 22 2b 0f 00 02 35 00
+          00 03 44 00 14 78 01 11
+          00 01 29 00 01 2c
+        ];
+      };
+      qcom,mdss_spi_holitech_gc9305_id_qvga_cmd {
+        compatible = "lyf,f220b-holitech-gc9305-panel";
+        lk2nd,panel-init = [
+          00 01 fe 00 01 ef 00 02
+          36 48 00 02 3a 05 00 03
+          a4 44 44 00 03 a5 42 42
+          00 03 aa 88 88 00 03 e8
+          21 0b 00 03 e3 01 18 00
+          03 e1 10 0a 00 02 ac 00
+          00 03 a6 29 29 00 03 a7
+          27 27 00 03 a8 17 17 00
+          03 a9 26 26 00 02 af 67
+          00 05 2a 00 00 00 ef 00
+          05 2b 00 00 01 3f 00 07
+          f0 02 02 00 03 09 0c 00
+          07 f1 01 03 00 04 12 13
+          00 07 f2 0c 07 34 03 04
+          46 00 07 f3 14 0b 42 04
+          05 50 00 07 f4 09 13 13
+          1e 22 0f 00 07 f5 08 0e
+          0e 22 2b 0f 00 02 35 00
+          00 03 44 00 14 78 01 11
+          00 01 29 00 01 2c
+        ];
+      };
+      qcom,mdss_spi_sanlong_gc9306_id_qvga_cmd {
+        compatible = "lyf,f220b-sanlong-gc9306-panel";
+        lk2nd,panel-init = [
+          00 01 fe 00 01 ef 00 02
+          36 48 00 02 3a 05 00 02
+          35 00 00 03 44 00 0a 00
+          03 a4 44 44 00 03 a5 42
+          42 00 03 aa 88 88 00 03
+          e8 12 80 00 03 e3 01 10
+          00 02 ff 61 00 02 ac 00
+          00 02 ad 33 00 02 ae 2b
+          00 02 af 55 00 03 a6 2a
+          2a 00 03 a7 2b 2b 00 03
+          a8 18 18 00 03 a9 2a 2a
+          00 05 2a 00 00 00 ef 00
+          05 2b 00 00 01 3f 00 01
+          2c 00 07 f0 02 00 00 02
+          06 00 00 07 f1 01 02 00
+          05 16 16 00 07 f2 11 0a
+          38 04 04 49 00 07 f3 0c
+          08 42 04 03 50 00 07 f4
+          0c 18 17 1f 24 0f 00 07
+          f5 06 12 12 20 24 0f 78
+          01 11 14 01 29 00 01 2c
+        ];
+      };
+      qcom,mdss_spi_sanlong_st7789_id_qvga_cmd {
+        compatible = "lyf,f220b-sanlong-st7789-panel";
+        lk2nd,panel-init = [
+          00 01 11 78 02 36 00 00
+          02 3a 05 00 05 2a 00 00
+          00 ef 00 05 2b 00 00 01
+          3f 00 06 b2 0c 0c 00 33
+          33 00 02 b7 35 00 02 bb
+          35 00 02 c0 2c 00 02 c2
+          01 00 02 c3 0b 00 02 c4
+          20 00 02 c6 0f 00 03 d0
+          a4 a1 00 0f e0 d0 00 02
+          07 0b 1a 31 54 40 29 12
+          12 12 17 00 0f e1 d0 00
+          02 07 05 25 2d 44 45 1c
+          18 16 1c 1d 00 02 35 00
+          00 03 44 00 06 00 01 29
+          00 01 2c
+        ];
+      };
+      qcom,mdss_spi_huajing_st7789_id_qvga_cmd {
+        compatible = "lyf,f220b-huajing-st7789-panel";
+        lk2nd,panel-init = [
+          00 01 11 78 02 36 00 00
+          02 3a 05 00 05 2a 00 00
+          00 ef 00 05 2b 00 00 01
+          3f 00 06 b2 0c 0c 00 33
+          33 00 02 b7 35 00 02 bb
+          35 00 02 c0 2c 00 02 c2
+          01 00 02 c3 0b 00 02 c4
+          20 00 02 c6 0f 00 03 d0
+          a4 a1 00 0f e0 d0 00 02
+          07 0b 1a 31 54 40 29 12
+          12 12 17 00 0f e1 d0 00
+          02 07 05 25 2d 44 45 1c
+          18 16 1c 1d 00 02 35 00
+          00 03 44 00 06 00 01 29
+          00 01 2c
+        ];
+      };
+      qcom,mdss_spi_yihua_gc9306_id_qvga_cmd {
+        compatible = "lyf,f220b-yihua-gc9306-panel";
+        lk2nd,panel-init = [
+          00 01 fe 00 01 ef 00 02
+          36 48 00 02 3a 05 00 02
+          35 00 00 03 44 00 00 00
+          03 a4 44 44 00 03 a5 42
+          42 00 03 aa 88 88 00 03
+          e8 12 40 00 03 e3 01 10
+          00 02 ff 61 00 02 ac 00
+          00 02 ad 33 00 02 ae 2b
+          00 02 af 55 00 03 a6 2a
+          2a 00 03 a7 2b 2b 00 03
+          a8 1f 1f 00 03 a9 2a 2a
+          00 05 2a 00 00 00 ef 00
+          05 2b 00 00 01 3f 00 01
+          2c 00 07 f0 02 02 00 01
+          04 09 00 07 f1 01 00 00
+          03 0d 12 00 07 f2 0a 06
+          31 03 03 46 00 07 f3 13
+          0d 40 05 05 4f 00 07 f4
+          08 12 12 1f 3a 0f 00 07
+          f5 08 10 10 1f 3a 0f 78
+          01 11 14 01 29 00 01 2c
+        ];
+      };
+      qcom,mdss_spi_visiontech_st7789_id_qvga_cmd {
+        compatible = "lyf,f220b-visiontech-st7789-panel";
+        lk2nd,panel-init = [
+          00 01 11 78 02 36 00 00
+          02 3a 05 00 05 2a 00 00
+          00 ef 00 05 2b 00 00 01
+          3f 00 06 b2 0c 0c 00 33
+          33 00 02 b7 35 00 02 bb
+          35 00 02 c0 2c 00 02 c2
+          01 00 02 c3 0b 00 02 c4
+          20 00 02 c6 0f 00 03 d0
+          a4 a1 00 0f e0 d0 00 02
+          07 0b 1a 31 54 40 29 12
+          12 12 17 00 0f e1 d0 00
+          02 07 05 25 2d 44 45 1c
+          18 16 1c 1d 00 02 35 00
+          00 03 44 00 06 00 01 29
+          00 01 2c
+        ];
+      };    };
+  };
+};

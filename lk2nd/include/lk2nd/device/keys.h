@@ -22,4 +22,17 @@
  */
 bool lk2nd_keys_pressed(uint32_t keycode);
 
+/**
+ * lk2nd_matrix_key_pressed() - Check a GPIO matrix keypad for a key.
+ * @keycode: Keycode to check.
+ *
+ * Implemented by the matrix keypad driver when the device DT declares
+ * an "lk2nd,matrix-keypad" node. Only the codes listed in the keymap
+ * can ever report pressed.
+ *
+ * Returns: 1 if the key is pressed, 0 if not or if no matrix keypad
+ * is present.
+ */
+bool lk2nd_matrix_key_pressed(uint32_t keycode);
+
 #endif /* LK2ND_DEVICE_KEYS_H */

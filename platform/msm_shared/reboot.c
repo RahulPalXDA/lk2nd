@@ -83,16 +83,21 @@ unsigned check_reboot_mode(void)
 
 unsigned check_hard_reboot_mode(void)
 {
-	uint8_t hard_restart_reason = 0;
+  uint8_t hard_restart_reason = 0;
+  unsigned int high_bits;
+  unsigned int low_bits;
 
-	/* Read reboot reason and scrub it
-	 * Bit-2 to bit-7 of SOFT_RB_SPARE for hard reset reason
-	 */
-	hard_restart_reason = REG_READ(PON_SOFT_RB_SPARE);
-	REG_WRITE(PON_SOFT_RB_SPARE, hard_restart_reason & 0x03);
-
-	/* Extract the bits 2 to 7 and return */
-	return (hard_restart_reason & 0xFC) >> 2;
+  /*
+   * The stock beatles boot chain scrubs PON_SOFT_RB_SPARE[7:2] and
+   * passes bits [1:0] through to the chain-loaded lk2nd image. Prefer
+   * those low bits but still accept the upstream high-bit cookie from
+   * "fastboot reboot-bootloader".
+   */
+  hard_restart_reason = REG_READ(PON_SOFT_RB_SPARE);
+  low_bits = hard_restart_reason & 0x03;
+  high_bits = (hard_restart_reason & 0xFC) >> 2;
+  REG_WRITE(PON_SOFT_RB_SPARE, low_bits);
+  return low_bits ? low_bits : high_bits;
 }
 
 /* Return true if it is triggered by alarm. */
@@ -126,9 +131,14 @@ void reboot_device(unsigned reboot_reason)
 
 	if (reboot_reason != NORMAL_DLOAD && reboot_reason != EMERGENCY_DLOAD) {
 #if USE_PON_REBOOT_REG
-		value = REG_READ(PON_SOFT_RB_SPARE);
-		value |= (reboot_reason << 2);
-		REG_WRITE(PON_SOFT_RB_SPARE, value);
+    value = REG_READ(PON_SOFT_RB_SPARE);
+    if(reboot_reason <= 0x03) {
+      dprintf(INFO, "beatles low-bit reboot cookie: 0x%02x\n", reboot_reason);
+      value = (uint8_t)reboot_reason;
+    } else {
+      value |= (reboot_reason << 2);
+    }
+    REG_WRITE(PON_SOFT_RB_SPARE, value);
 #else
 		writel(reboot_reason, RESTART_REASON_ADDR);
 #endif

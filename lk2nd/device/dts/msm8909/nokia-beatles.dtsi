@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Nokia 2720 Flip (nokia-beatles) lk2nd device node.
+ *
+ * The 2720 shares the MSM8905 QRD SKUB board with the CAT B35 and the
+ * Nokia 8110 4G, so the same QCDT image is used for all three. The stock
+ * aboot reports one of three GC9305-family SPI main panels in
+ * mdss_mdp3.panel=; all of them are 240x320 RGB565 command-mode panels on
+ * BLSP1 QUP5 with DC on GPIO 110.
+ *
+ * lk2nd,panel-init holds the downstream KaiOS 3.10 qcom,mdss-spi-on-command
+ * byte stream in its native [wait dlen payload...] format. lk2nd replays it
+ * after taking over the SPI bus so the address window and pixel format are
+ * correct even when aboot left the bus pointed at the 240x240 cover panel.
+ */
+
+&lk2nd {
+  nokia-beatles {
+    model = "Nokia 2720 Flip";
+    compatible = "nokia,beatles";
+    lk2nd,match-panel;
+    lk2nd,dtb-files = "msm8905-nokia-beatles";
+
+    panel {
+      compatible = "nokia,beatles-panel";
+
+      /* "first" source: aboot owns its init, lk2nd only matches the name */
+      qcom,mdss_spi_gc9305_qvga_cmd {
+        compatible = "nokia,beatles-gc9305-panel";
+      };
+
+      /* GC9305 v2 main panel (qcom,spi-pref-prim-pan) */
+      qcom,mdss_spi_gc9305_v2_qvga_cmd {
+        compatible = "nokia,beatles-gc9305-v2-panel";
+        lk2nd,panel-init = [
+          00 01 fe
+          00 01 ef
+          00 02 3a 05
+          00 02 35 00
+          00 05 2a 00 00 00 ef
+          00 05 2b 00 00 01 3f
+          00 01 2c
+          78 01 11
+          00 01 29
+          00 01 2c
+        ];
+      };
+
+      /* 3rd source: aboot owns its init, lk2nd only matches the name */
+      qcom,mdss_spi_gc9305_3rd_qvga_cmd {
+        compatible = "nokia,beatles-gc9305-3rd-panel";
+      };
+    };
+  };
+};

@@ -34,6 +34,9 @@
 #include <clock_lib2.h>
 #include <platform/timer.h>
 
+/* Bounded register polls: a stuck clock must never wedge the bootloader. */
+#define CLK_POLL_TIMEOUT 0x40000
+
 /*=============== CXO clock ops =============*/
 int cxo_clk_enable(struct clk *clk)
 {
@@ -89,6 +92,7 @@ int clock_lib2_branch_clk_enable(struct clk *clk)
 void clock_lib2_branch_clk_disable(struct clk *clk)
 {
 	uint32_t cbcr_val;
+	unsigned int retry = CLK_POLL_TIMEOUT;
 	struct branch_clk *bclk = to_branch_clk(clk);
 
 	cbcr_val  = readl(bclk->cbcr_reg);
@@ -97,7 +101,7 @@ void clock_lib2_branch_clk_disable(struct clk *clk)
 
 	if (!bclk->no_halt_check_on_disable)
 		/* wait until status shows it is disabled */
-		while(!(readl(bclk->cbcr_reg) & CBCR_BRANCH_OFF_BIT));
+		while(!(readl(bclk->cbcr_reg) & CBCR_BRANCH_OFF_BIT) && --retry);
 }
 
 /* Branch clock set rate */
@@ -171,7 +175,8 @@ static void clock_lib2_rcg_update_config(struct rcg_clk *rclk)
 	writel(cmd, rclk->cmd_reg);
 
 	/* Wait for frequency to be updated. */
-	while(readl(rclk->cmd_reg) & CMD_UPDATE_MASK);
+	unsigned int retry = CLK_POLL_TIMEOUT;
+	while((readl(rclk->cmd_reg) & CMD_UPDATE_MASK) && --retry);
 }
 
 /* root set rate for clocks with half integer and MND divider */
@@ -219,6 +224,7 @@ int clock_lib2_vote_clk_enable(struct clk *c)
 {
 	uint32_t vote_regval;
 	uint32_t val;
+	unsigned int retry = CLK_POLL_TIMEOUT;
 	struct vote_clk *vclk = to_local_vote_clk(c);
 
 	vote_regval = readl(vclk->vote_reg);
@@ -227,9 +233,8 @@ int clock_lib2_vote_clk_enable(struct clk *c)
 	do {
 		val = readl(vclk->cbcr_reg);
 		val &= BRANCH_CHECK_MASK;
-	}
-	/*  wait until status shows it is enabled */
-	while((val != BRANCH_ON_VAL) && (val != BRANCH_NOC_FSM_ON_VAL));
+	} while ((val != BRANCH_ON_VAL) &&
+		 (val != BRANCH_NOC_FSM_ON_VAL) && --retry);
 
 	return 0;
 }

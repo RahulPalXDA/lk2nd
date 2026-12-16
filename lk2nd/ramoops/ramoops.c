@@ -6,6 +6,7 @@
 #include <debug.h>
 #include <fastboot.h>
 #include <libfdt.h>
+#include <stdlib.h>
 #include <target.h>
 #include <zlib.h>
 
@@ -57,13 +58,19 @@ static int lk2nd_ramoops_dt_update(void *dtb, const char *cmdline, enum boot_typ
 {
 	int ret, rmem_offset, offset;
 	struct ramoops_region region;
-	char tmp[32], args[16];
+	char tmp[32], args[16] = "";
 
 	if (boot_type & (BOOT_DOWNSTREAM | BOOT_LK2ND))
 		return 0;
 
-	if (!lk2nd_cmdline_scan_arg(cmdline, "lk2nd.pass-ramoops", args, sizeof(args)))
-		return 0;
+	/*
+	 * Bananarchy: always pass ramoops on Linux boots. A kernel that hangs
+	 * before userspace (no usb0 RNDIS) is otherwise completely silent;
+	 * with this node its console survives a warm reset and can be read
+	 * with "fastboot oem ramoops console". lk2nd.pass-ramoops=zap still
+	 * clears the region.
+	 */
+	lk2nd_cmdline_scan_arg(cmdline, "lk2nd.pass-ramoops", args, sizeof(args));
 
 	get_ramoops_region(&region);
 
@@ -187,45 +194,90 @@ static void cmd_oem_ramoops_regions(const char *arg, void *data, unsigned sz)
 }
 FASTBOOT_REGISTER("oem ramoops regions", cmd_oem_ramoops_regions);
 
+static int ramoops_console_record_valid(const struct ramoops_region *region,
+    const struct pram_buf *record)
+{
+  size_t data_size = region->console_size - sizeof(*record);
+
+  return region->console_size > sizeof(*record) &&
+         record->sig == PERSISTENT_RAM_SIG &&
+         record->size <= data_size &&
+         record->offt <= data_size;
+}
+
 static void cmd_oem_ramoops_console(const char *arg, void *data, unsigned sz)
 {
-	struct ramoops_region region;
-	struct pram_buf *record;
-	uint8_t *record_base;
+  struct ramoops_region region;
+  struct pram_buf *record;
+  size_t data_size, size, start, tail;
+  uint8_t *record_base, *buf;
 
-	get_ramoops_region(&region);
+  get_ramoops_region(&region);
 
-	record_base = region.base + region.dump_size;
-	record = (struct pram_buf*)record_base;
+  record_base = region.base + region.dump_size;
+  record = (struct pram_buf*)record_base;
+  data_size = region.console_size - sizeof(*record);
 
-	fastboot_stage(record->data, record->size);
+  if(!ramoops_console_record_valid(&region, record) || !record->size) {
+    fastboot_fail("No valid pstore console");
+    return;
+  }
+
+  size = record->size;
+  buf = malloc(size);
+  if(!buf) {
+    fastboot_fail("Cannot allocate console buffer");
+    return;
+  }
+
+  start = record->offt % data_size;
+  if(size == data_size && start) {
+    tail = data_size - start;
+    memcpy(buf, record->data + start, tail);
+    memcpy(buf + tail, record->data, size - tail);
+  } else {
+    memcpy(buf, record->data, size);
+  }
+
+  fastboot_stage(buf, size);
+  free(buf);
 }
 FASTBOOT_REGISTER("oem ramoops console", cmd_oem_ramoops_console);
 
 static void cmd_oem_ramoops_dump(const char *arg, void *data, unsigned sz)
 {
-	unsigned long size = target_get_max_flash_size();
-	void *scratch = target_get_scratch_address();
-	struct ramoops_region region;
-	char response[MAX_RSP_SIZE];
-	struct pram_buf *record;
-	struct kmsg_hdr *header;
-	uint8_t *record_base;
-	int ret;
+  unsigned long size = target_get_max_flash_size();
+  void *scratch = target_get_scratch_address();
+  struct ramoops_region region;
+  char response[MAX_RSP_SIZE];
+  struct pram_buf *record;
+  struct kmsg_hdr *header;
+  uint8_t *record_base;
+  size_t data_size;
+  int ret;
 
-	get_ramoops_region(&region);
+  get_ramoops_region(&region);
 
-	record_base = region.base;
-	record = (struct pram_buf*)record_base;
-	header = (struct kmsg_hdr*)record->data;
+  record_base = region.base;
+  record = (struct pram_buf*)record_base;
+  data_size = region.record_size - sizeof(*record);
 
-	/*
-	 * FIXME: this is pretty much useless right now.
-	 * 1) This only checks the first record, not all of them.
-	 * 2) This can't really work without ECC...
-	 */
+  if(record->sig != PERSISTENT_RAM_SIG ||
+     record->size <= sizeof(struct kmsg_hdr) ||
+     record->size > data_size) {
+    fastboot_fail("No valid pstore dump");
+    return;
+  }
 
-	memset(scratch, 0, record->size);
+  header = (struct kmsg_hdr*)record->data;
+
+  /*
+   * FIXME: this is pretty much useless right now.
+   * 1) This only checks the first record, not all of them.
+   * 2) This can't really work without ECC...
+   */
+
+  memset(scratch, 0, record->size);
 
 	if (header->magic != RAMOOPS_KERNMSG_HDR)
 		fastboot_fail("Dump corrupted.");

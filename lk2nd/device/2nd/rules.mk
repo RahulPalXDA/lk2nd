@@ -8,6 +8,7 @@ MODULES += \
 
 OBJS += \
 	$(LOCAL_DIR)/device.o \
+	$(LOCAL_DIR)/scan-boot.o \
 	$(LOCAL_DIR)/match.o \
 	$(LOCAL_DIR)/parse-cmdline.o \
 	$(LOCAL_DIR)/parse-tags.o \

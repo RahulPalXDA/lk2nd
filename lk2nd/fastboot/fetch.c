@@ -7,6 +7,7 @@
 #include <dev/flash.h>
 #include <fastboot.h>
 #include <lib/ptable.h>
+#include <mmc_wrapper.h>
 #include <partition_parser.h>
 #include <target.h>
 
@@ -51,22 +52,43 @@ static bool cmd_fetch_parse_args(uint64_t *offset, uint64_t *size, char **sp)
 
 static unsigned cmd_fetch_read_mmc(const char *pname, void *data, char **sp)
 {
-	struct partition_info part = partition_get_info(pname);
+  struct partition_info part = partition_get_info(pname);
+  uint64_t base_offset, total_size;
+  uint32_t block_size, read_size;
 
-	if (!part.offset) {
-		fastboot_fail("partition not found");
-		return 0;
-	}
+  if(!part.offset) {
+    fastboot_fail("partition not found");
+    return 0;
+  }
 
-	if (!cmd_fetch_parse_args(&part.offset, &part.size, sp))
-		return 0;
+  base_offset = part.offset;
+  total_size = part.size;
+  if(!cmd_fetch_parse_args(&part.offset, &part.size, sp))
+    return 0;
 
-	if (mmc_read(part.offset, data, part.size)) {
-		fastboot_fail("failed to read partition");
-		return 0;
-	}
+  block_size = mmc_get_device_blocksize();
+  if(!block_size || (block_size & (block_size - 1))) {
+    fastboot_fail("invalid MMC block size");
+    return 0;
+  }
+  if(part.offset % block_size) {
+    fastboot_fail("offset is not block-aligned");
+    return 0;
+  }
 
-	return part.size;
+  read_size = (uint32_t)ROUNDUP(part.size, block_size);
+  if(read_size > target_get_max_flash_size() ||
+     (uint64_t)part.offset + read_size > base_offset + total_size) {
+    fastboot_fail("aligned read exceeds partition");
+    return 0;
+  }
+
+  if(mmc_read(part.offset, data, read_size)) {
+    fastboot_fail("failed to read partition");
+    return 0;
+  }
+
+  return part.size;
 }
 
 static unsigned cmd_fetch_read_flash(const char *pname, void *data, char **sp)

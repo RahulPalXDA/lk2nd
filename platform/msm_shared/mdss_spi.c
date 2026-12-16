@@ -27,7 +27,9 @@
  *
  */
 
+#include <err.h>
 #include <spi_qup.h>
+#include <lk2nd/spi-panel-init.h>
 #include <msm_panel.h>
 #include <target/display.h>
 #include <platform/gpio.h>
@@ -199,6 +201,40 @@ int mdss_spi_panel_init(struct msm_panel_info *pinfo)
 	}
 
 	return SUCCESS;
+}
+
+/**
+ * mdss_spi_panel_init_commands() - Replay a downstream SPI panel init stream.
+ */
+static int panel_init_write_cmd(const unsigned char *cmd)
+{
+  return mdss_spi_write_cmd(cmd);
+}
+
+static int panel_init_write_data(const unsigned char *data, unsigned int len)
+{
+  return mdss_spi_write_data(data, len);
+}
+
+static void panel_init_delay(unsigned int ms)
+{
+  mdelay(ms);
+}
+
+int mdss_spi_panel_init_commands(const unsigned char *cmds, unsigned int len)
+{
+  static const struct lk2nd_spi_panel_init_ops ops = {
+    .write_cmd = panel_init_write_cmd,
+    .write_data = panel_init_write_data,
+    .delay = panel_init_delay,
+  };
+
+  if(!dev) {
+    dprintf(CRITICAL, "SPI has not been initialized\n");
+    return -ENODEV;
+  }
+
+  return lk2nd_spi_panel_init_run(cmds, len, &ops);
 }
 
 int mdss_spi_on(struct msm_panel_info *pinfo, struct fbcon_config *fb)

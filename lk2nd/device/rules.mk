@@ -18,6 +18,7 @@ OBJS += \
 	$(LK2ND_DEVICE_OBJ) \
 	$(LOCAL_DIR)/panel.o \
 	$(LOCAL_DIR)/keys.o \
+	$(LOCAL_DIR)/matrix-keys.o \
 	$(LOCAL_DIR)/leds.o \
 	$(LOCAL_DIR)/regulator-fixed.o \
 	$(LOCAL_DIR)/regulator-ldo.o \

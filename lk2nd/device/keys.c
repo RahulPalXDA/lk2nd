@@ -16,6 +16,8 @@
 
 #include "device.h"
 
+extern bool lk2nd_matrix_key_pressed(uint32_t keycode);
+
 #define LK2ND_MAX_KEYS 4
 
 struct lk2nd_keymap {
@@ -37,6 +39,9 @@ bool lk2nd_keys_pressed(uint32_t keycode)
 {
 	bool found = false;
 	int i;
+
+	if (lk2nd_matrix_key_pressed(keycode))
+		return true;
 
 	for (i = 0; i < LK2ND_MAX_KEYS; ++i) {
 		if (!keymap[i].keycode)

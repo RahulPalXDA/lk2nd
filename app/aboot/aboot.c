@@ -61,6 +61,10 @@
 #include <decompress.h>
 #include <platform/timer.h>
 #include <sys/types.h>
+
+/* Set by lk2nd's "oem scan-boot" command. */
+extern bool lk2nd_scan_only;
+
 #if USE_RPMB_FOR_DEVINFO
 #include <rpmb.h>
 #endif
@@ -1248,6 +1252,13 @@ void boot_linux(void *kernel, unsigned *tags,
 #endif
 
 tags_done:
+  if(lk2nd_scan_only) {
+    dprintf(INFO, "scan-only: final kernel cmdline/DTB ready, staying in fastboot\n");
+    if(final_cmdline)
+      free(final_cmdline);
+    return;
+  }
+
 #if VERIFIED_BOOT
 	if (VB_M <= target_get_vb_version())
 	{

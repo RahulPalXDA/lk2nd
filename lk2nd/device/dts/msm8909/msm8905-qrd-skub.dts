@@ -5,8 +5,11 @@
 
 / {
 	qcom,msm-id = <QCOM_ID_MSM8905 0>;
-	qcom,board-id = <QCOM_BOARD_ID_QRD 0x100>,
-			<QCOM_BOARD_ID(QRD, 1, 0) 0x100>;
+  /* Keep BOTH stock pairs in upstream order. aboot re-validates the first
+     qcom,board-id pair of the selected DTB; changing this crashed it. */
+  qcom,board-id = <QCOM_BOARD_ID_QRD 0x100>,
+      <QCOM_BOARD_ID(QRD, 1, 0) 0x100>;
+
 };
 
 &lk2nd {
@@ -63,3 +66,6 @@
 		};
 	};
 };
+
+#include "nokia-beatles.dtsi"
+#include "lyf-f220b.dtsi"

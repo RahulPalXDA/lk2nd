@@ -14,7 +14,6 @@
 
 #include <lk2nd/device/keys.h>
 #include <lk2nd/util/minmax.h>
-#include <lk2nd/version.h>
 
 #include "../device.h"
 
@@ -191,7 +190,6 @@ void display_fastboot_menu(void)
 	scale_factor = old_scale;
 	incr = FONT_HEIGHT * scale_factor;
 
-	fbcon_puts_ln(SILVER, y, incr, true, LK2ND_VERSION);
 	if (lk2nd_dev.model)
 		fbcon_puts_ln(SILVER, y, incr, true, lk2nd_dev.model);
 	else
@@ -287,19 +285,10 @@ void display_fastboot_menu(void)
 void display_default_image_on_screen(void);
 void display_default_image_on_screen(void)
 {
-	struct fbcon_config *fb = fbcon_display();
-	int y, incr;
+	if (!fbcon_display())
+		return;
 
-	/*
-	 * Make sure the specified line lenght fits on the screen.
-	 */
-	scale_factor = max(1U, min(fb->width, fb->height) / (FONT_WIDTH * MIN_LINE));
-	incr = FONT_HEIGHT * scale_factor;
-	y = fb->height - 3 * incr;
-
-	fbcon_clear_msg(y / FONT_HEIGHT, y / FONT_HEIGHT + 3 * scale_factor);
-
-	fbcon_puts_ln(WHITE, y, incr, true, xstr(BOARD));
-	fbcon_puts_ln(SILVER, y, incr, true, LK2ND_VERSION);
+	/* Flush the branded Bananarchy splash painted by spi_display_setup()
+	 * intact without overwriting its bottom strip with BOARD/version. */
 	fbcon_flush();
 }

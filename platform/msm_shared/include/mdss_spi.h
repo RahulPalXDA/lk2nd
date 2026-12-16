@@ -31,6 +31,7 @@
 
 #ifdef DISPLAY_TYPE_SPI_SUPPORT
 int spi_check_panel_id(struct msm_panel_info *pinfo);
+int mdss_spi_panel_init_commands(const unsigned char *cmds, unsigned int len);
 #else
 static inline int spi_check_panel_id(struct msm_panel_info *pinfo)
 {

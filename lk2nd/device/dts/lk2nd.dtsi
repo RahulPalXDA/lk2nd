@@ -15,6 +15,46 @@
 
 	lk2nd: lk2nd { };
 
+  /*
+   * The 2720's MSM8905 is a partial-goods (2-core) part. Its stock aboot
+   * calls update_partial_goods_dtb_nodes() on the QCDT-selected DTB and
+   * ASSERTs if /cpus, /cpus/cpu@2 or /cpus/cpu@3 (with device_type) is
+   * missing: "Failed to get parent node: /cpus" then
+   * "panic: ASSERT FAILED at (platform/msm_shared/partial_goods.c:80): 0".
+   * Upstream lk2nd DTBs have no /cpus, so every lk2nd image crashed into
+   * Sahara memory-debug EDL before lk2nd ever ran. device_type must be
+   * exactly 4 bytes ("cpu\0") because aboot overwrites it with "nak\0".
+   * Keep this in the common dtsi so aboot cannot pick a DTB without it.
+   */
+  cpus {
+    #address-cells = <1>;
+    #size-cells = <0>;
+
+    cpu@0 {
+      device_type = "cpu";
+      compatible = "arm,cortex-a7";
+      reg = <0>;
+    };
+
+    cpu@1 {
+      device_type = "cpu";
+      compatible = "arm,cortex-a7";
+      reg = <1>;
+    };
+
+    cpu@2 {
+      device_type = "cpu";
+      compatible = "arm,cortex-a7";
+      reg = <2>;
+    };
+
+    cpu@3 {
+      device_type = "cpu";
+      compatible = "arm,cortex-a7";
+      reg = <3>;
+    };
+  };
+
 	lk2nd-hw {
 		/omit-if-no-ref/ tlmm: gpio-tlmm {
 			compatible = "lk2nd,gpio";

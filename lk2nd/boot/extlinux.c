@@ -19,6 +19,14 @@
 
 #include "boot.h"
 
+/* Set by the "oem scan-boot" fastboot command. boot_linux() applies the
+   final cmdline/DT updates and returns before the kernel jump. */
+bool lk2nd_scan_only = false;
+
+/* Staged by "oem scan-dtb" after lk2nd's final DT updates so the exact
+   DTB handed to the kernel can be inspected offline. */
+void *lk2nd_last_kernel_dtb;
+
 struct label {
 	const char *name;
 	const char *kernel;
@@ -607,6 +615,8 @@ static void lk2nd_boot_label(struct label *label)
 		return;
 	}
 
+	lk2nd_last_kernel_dtb = addrs.tags;
+
 	if (label->dtboverlays) {
 		ret = fdt_open_into(addrs.tags, addrs.tags, MAX_TAGS_SIZE);
 		if (ret < 0) {
@@ -649,7 +659,14 @@ static void lk2nd_boot_label(struct label *label)
 		arch_clean_invalidate_cache_range((addr_t)addrs.ramdisk, ramdisk_size);
 	}
 
-	boot_linux(addrs.kernel,
+  if(lk2nd_scan_only) {
+    dprintf(INFO, "scan-only: kernel=%s dtb=%s initramfs=%s\n",
+        label->kernel, label->dtb,
+        label->initramfs ? label->initramfs : "(none)");
+    dprintf(INFO, "scan-only: cmdline=%s\n", label->cmdline);
+  }
+
+  boot_linux(addrs.kernel,
 		   addrs.tags,
 		   label->cmdline,
 		   board_machtype(),
